@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Personal Assistant</title>
+  <style>
+    :root{--bg:#071129;--card:#071428;--accent:#7c3aed;--muted:#94a3b8;--glass-border: rgba(255,255,255,0.06);}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;margin:0;min-height:100vh;background:linear-gradient(180deg,#061022,#071129);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:28px}
+    .assistant{width:980px;max-width:98vw;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(2,6,23,0.6);border:1px solid var(--glass-border);display:grid;grid-template-columns:360px 1fr;gap:18px}
+    .left{background:linear-gradient(180deg, rgba(255,255,255,0.015), transparent);border-radius:12px;padding:14px;min-height:520px;display:flex;flex-direction:column;gap:12px}
+    h2,h3{margin:0}
+    .mini{font-size:0.87rem;color:var(--muted)}
+    .btn{background:var(--accent);padding:8px 12px;border-radius:10px;border:none;color:white;font-weight:600;cursor:pointer}
+    input,textarea,select{background:transparent;border:1px solid var(--glass-border);padding:8px;border-radius:10px;color:var(--muted);outline:none}
+    .todos,.reminders{display:flex;flex-direction:column;gap:8px;max-height:170px;overflow:auto;padding-top:6px}
+    .item{background:rgba(255,255,255,0.02);padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);display:flex;justify-content:space-between}
+    .chat{background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:12px;padding:12px;display:flex;flex-direction:column;min-height:520px}
+    .chat-window{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:10px}
+    .msg{max-width:76%;padding:10px;border-radius:14px;line-height:1.35}
+    .msg.user{align-self:flex-end;background:linear-gradient(90deg,#111827,#0b1220);color:#fff;border:1px solid rgba(255,255,255,0.03)}
+    .msg.ai{align-self:flex-start;background:linear-gradient(90deg, rgba(124,58,237,0.12), rgba(124,58,237,0.06));color:#eae6ff;border:1px solid rgba(124,58,237,0.12)}
+    .compose{display:flex;gap:8px;align-items:center;padding-top:8px}
+    .input{flex:1;display:flex;gap:8px}
+    .input input{flex:1;padding:12px;border-radius:12px;border:1px solid var(--glass-border);background:transparent;color:var(--muted)}
+    .voice-bubble{width:48px;height:48px;border-radius:12px;display:inline-grid;place-items:center;background:linear-gradient(180deg,var(--accent),#5b21b6);box-shadow:0 8px 20px rgba(11,9,20,0.6);cursor:pointer;border:1px solid rgba(255,255,255,0.06)}
+    @media (max-width:920px){.assistant{grid-template-columns:1fr}} 
+  </style>
+</head>
+<body>
+  <div id="app" class="assistant" role="application" aria-label="Personal Assistant">
+    <div class="left">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <h2>Personal Assistant</h2>
+          <div class="mini">Chat, reminders, to-dos & speech control</div>
+        </div>
+        <div class="mini" id="status">Serverless: <strong id="srvStatus">Unknown</strong></div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn" id="speakToggle">Start Voice</button>
+        <button class="btn" id="clearBtn">Clear Chat</button>
+      </div>
+
+      <section>
+        <h3 style="margin-top:8px">Quick commands</h3>
+        <div class="mini">Try: "remind me to call Ali at 21:30", "add buy milk to my todos", "what time is it"</div>
+      </section>
+
+      <section style="margin-top:8px">
+        <h3>Add reminder</h3>
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <input id="remText" type="text" placeholder="Reminder text" />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="remDate" type="date" />
+          <input id="remTime" type="time" />
+          <button class="btn" id="addRem">Add</button>
+        </div>
+      </section>
+
+      <section style="margin-top:8px">
+        <h3>To-dos</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <input id="todoInput" type="text" placeholder="New to-do" />
+          <button class="btn" id="addTodo">Add</button>
+        </div>
+        <div class="todos" id="todoList"></div>
+      </section>
+
+      <section style="margin-top:auto">
+        <h3>Upcoming reminders</h3>
+        <div class="reminders" id="remList"></div>
+      </section>
+    </div>
+
+    <div class="chat">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <strong>Chat</strong>
+          <div class="mini">Ask the assistant anything — uses serverless LLM when available</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="voice-bubble" id="voiceBtn" title="Toggle voice">🔊</div>
+        </div>
+      </div>
+
+      <div class="chat-window" id="chatWindow" role="log" aria-live="polite"></div>
+
+      <div class="compose">
+        <div class="input">
+          <input id="userInput" placeholder="Ask or type a command..." />
+          <select id="modelSelect" style="width:180px;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:var(--muted)">
+            <option value="auto">Use serverless LLM (recommended)</option>
+            <option value="local">Local (no external LLM)</option>
+          </select>
+        </div>
+        <button class="btn" id="sendBtn">Send</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// --- Simple client-side assistant with optional serverless LLM proxy ---
+const chatWindow = document.getElementById('chatWindow');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const remText = document.getElementById('remText');
+const remDate = document.getElementById('remDate');
+const remTime = document.getElementById('remTime');
+const addRem = document.getElementById('addRem');
+const todoInput = document.getElementById('todoInput');
+const addTodo = document.getElementById('addTodo');
+const todoList = document.getElementById('todoList');
+const remList = document.getElementById('remList');
+const clearBtn = document.getElementById('clearBtn');
+const speakToggle = document.getElementById('speakToggle');
+const srvStatus = document.getElementById('srvStatus');
+let useVoice = false;
+let recognition;
+let todos = JSON.parse(localStorage.getItem('pa_todos')||'[]');
+let reminders = JSON.parse(localStorage.getItem('pa_rems')||'[]');
+let conversation = JSON.parse(localStorage.getItem('pa_conv')||'[]');
+
+function renderTodos(){
+  todoList.innerHTML = '';
+  todos.forEach((t,i)=>{
+    const el = document.createElement('div'); el.className='item';
+    el.innerHTML = `<div>${escapeHtml(t.text)}</div><div style="display:flex;gap:8px"><button data-i="${i}" class="miniBtn">Done</button></div>`;
+    todoList.appendChild(el);
+  });
+  todoList.querySelectorAll('.miniBtn').forEach(b=>b.addEventListener('click',e=>{todos.splice(+e.target.dataset.i,1); saveAll(); renderTodos();}));
+}
+
+function renderReminders(){
+  remList.innerHTML='';
+  reminders.sort((a,b)=>new Date(a.when)-new Date(b.when));
+  reminders.forEach((r,i)=>{
+    const el=document.createElement('div'); el.className='item';
+    const when = r.when? new Date(r.when).toLocaleString(): 'No date';
+    el.innerHTML = `<div><strong>${escapeHtml(r.text)}</strong><div class="mini">${when}</div></div><div><button data-i="${i}" class="miniBtn">Delete</button></div>`;
+    remList.appendChild(el);
+  });
+  remList.querySelectorAll('.miniBtn').forEach(b=>b.addEventListener('click',e=>{reminders.splice(+e.target.dataset.i,1); saveAll(); renderReminders();}));
+}
+
+function saveAll(){
+  localStorage.setItem('pa_todos', JSON.stringify(todos));
+  localStorage.setItem('pa_rems', JSON.stringify(reminders));
+  localStorage.setItem('pa_conv', JSON.stringify(conversation));
+}
+
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));}
+
+function appendMessage(text,who='ai'){
+  const m = document.createElement('div'); m.className='msg '+(who==='user'?'user':'ai'); m.innerHTML = text;
+  chatWindow.appendChild(m); chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function localAssistantReply(prompt){
+  // Very small local rule-based assistant for offline / privacy mode
+  const p = prompt.toLowerCase();
+  if(p.includes('time')) return `It's ${new Date().toLocaleTimeString()}.`;
+  if(p.match(/remind me to (.+) at (\\d{1,2}:\\d{2})/)){
+    const m = p.match(/remind me to (.+) at (\\d{1,2}:\\d{2})/);
+    const text = m[1]; const t = m[2]; const today = new Date(); const when = new Date(today.toDateString() + ' ' + t);
+    reminders.push({text, when: when.toISOString()}); saveAll(); renderReminders(); return `Reminder set: ${text} at ${when.toLocaleString()}`;
+  }
+  if(p.startsWith('add') && p.includes('to my todos')){ const t = prompt.replace(/add\\s+/i,'').replace(/to my todos/i,'').trim(); todos.push({text:t}); saveAll(); renderTodos(); return `Added to todos: ${t}` }
+  if(p.includes('joke')) return `Why did the programmer quit his job? Because he didn't get arrays. 😄`;
+  return `I can help with reminders, todos, or you can switch to serverless LLM for richer replies.`;
+}
+
+async function sendToServerless(prompt){
+  try{
+    const res = await fetch('/api/openai', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+    if(!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    return data.reply || data.text || 'No reply.';
+  }catch(err){
+    console.warn('Serverless LLM error',err);
+    srvStatus.textContent = 'Unavailable';
+    return `Serverless error: ${err.message}`;
+  }
+}
+
+sendBtn.addEventListener('click', async ()=>{
+  const text = userInput.value.trim(); if(!text) return;
+  appendMessage(escapeHtml(text),'user');
+  conversation.push({role:'user',content:text}); saveAll(); userInput.value='';
+  const mode = document.getElementById('modelSelect').value;
+  let reply = '';
+  if(mode==='local'){
+    reply = localAssistantReply(text);
+  }else{
+    // try serverless first
+    reply = await sendToServerless(text);
+    if(reply && reply.toLowerCase().startsWith('serverless error')){
+      // fallback to local
+      reply = localAssistantReply(text);
+    }
+  }
+  appendMessage(escapeHtml(reply),'ai');
+  conversation.push({role:'assistant',content:reply}); saveAll();
+});
+
+userInput.addEventListener('keydown', e=>{ if(e.key==='Enter'){sendBtn.click();}});
+
+addTodo.addEventListener('click', ()=>{ const t = todoInput.value.trim(); if(!t) return; todos.push({text:t}); todoInput.value=''; saveAll(); renderTodos(); appendMessage('Added to to-dos: '+escapeHtml(t),'ai');});
+
+addRem.addEventListener('click', ()=>{ const t = remText.value.trim(); if(!t) return; const d = remDate.value; const ti = remTime.value; let when = null; if(d||ti){ when = new Date((d||new Date().toISOString().slice(0,10)) + ' ' + (ti||'00:00')).toISOString(); } reminders.push({text:t,when}); remText.value=''; remDate.value=''; remTime.value=''; saveAll(); renderReminders(); appendMessage('Reminder added: '+escapeHtml(t),'ai');});
+
+clearBtn.addEventListener('click', ()=>{chatWindow.innerHTML=''; conversation=[]; saveAll();});
+
+speakToggle.addEventListener('click', ()=>{
+  useVoice = !useVoice; speakToggle.textContent = useVoice? 'Stop Voice':'Start Voice';
+  if(useVoice){ startRecognition(); } else { stopRecognition(); }
+});
+
+function startRecognition(){
+  if(!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)){ alert('Speech recognition not supported in this browser.'); return; }
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new Rec(); recognition.continuous = true; recognition.lang = 'en-US'; recognition.interimResults = false;
+  recognition.onresult = function(e){ const t = e.results[e.results.length-1][0].transcript.trim(); userInput.value = t; sendBtn.click(); }
+  recognition.onerror = function(e){ console.error('Speech error',e); }
+  recognition.start();
+}
+function stopRecognition(){ if(recognition) recognition.stop(); recognition = null; }
+
+// Check serverless availability
+async function checkServerless(){
+  try{
+    const res = await fetch('/api/openai', {method:'OPTIONS'});
+    srvStatus.textContent = res.ok? 'Available':'Unavailable';
+  }catch(e){ srvStatus.textContent = 'Unavailable'; }
+}
+checkServerless();
+
+// init UI
+renderTodos(); renderReminders();
+
+</script>
+</body>
+</html>
